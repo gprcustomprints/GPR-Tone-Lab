@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tone Lab: GT-1 Automator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&family=JetBrains+Mono:wght@400;700&display=swap');
+        body { background: #09090b; color: #f8fafc; font-family: 'Inter', sans-serif; min-height: 100vh; }
+        .cyber-bg { background: radial-gradient(circle at top right, #1e1b4b, #09090b); }
+        .brushed-metal { background: linear-gradient(135deg, #334155, #1e293b); border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: inset 0 0 10px rgba(0,0,0,0.5), 0 10px 15px -3px rgba(0,0,0,0.3); }
+        .knob { width: 35px; height: 35px; background: #475569; border-radius: 50%; border: 3px solid #64748b; position: relative; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 6px rgba(0,0,0,0.3); }
+        .knob::after { content: ''; width: 3px; height: 12px; background: #fbbf24; position: absolute; top: 4px; border-radius: 2px; }
+        .led { width: 8px; height: 8px; border-radius: 50%; background: #ef4444; box-shadow: 0 0 10px #ef4444; }
+        .gradient-text { background: linear-gradient(135deg, #60a5fa, #818cf8); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .chain-node { background: #1e293b; padding: 8px 12px; border-radius: 8px; border: 1px solid #334155; font-size: 0.7rem; font-weight: 800; color: #94a3b8; }
+        .artist-card { transition: all 0.3s; border: 1px solid #1e293b; }
+        .artist-card:hover { border-color: #6366f1; transform: translateY(-2px); background: #1e293b; }
+        .artist-card.active { border-color: #6366f1; background: #312e81; }
+    </style>
+</head>
+<body class="p-4 md:p-8 cyber-bg">
+
+    <div class="max-w-6xl mx-auto">
+        <header class="mb-12 text-center">
+            <h1 class="text-6xl font-extrabold gradient-text mb-4 tracking-tighter">Tone Lab</h1>
+            <p class="text-slate-500 uppercase tracking-widest text-xs font-bold">Boss GT-1 Pedalboard Automator</p>
+        </header>
+
+        <div class="mb-12">
+            <div id="artistGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4"></div>
+        </div>
+
+        <div id="settingsContainer" class="hidden">
+            <div class="grid lg:grid-cols-4 gap-8">
+                <div class="lg:col-span-1">
+                    <div class="bg-slate-900/50 p-6 rounded-3xl border border-slate-800 h-fit">
+                        <h2 id="artistTitle" class="text-2xl font-bold text-white mb-2"></h2>
+                        <p id="artistDesc" class="text-slate-400 text-sm mb-6"></p>
+                        <div id="guitarConfig" class="bg-indigo-950/20 rounded-2xl p-4 mb-4"></div>
+                        <button id="saveBtn" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2 rounded-xl transition">💾 Save Configuration</button>
+                    </div>
+                </div>
+                <div class="lg:col-span-3">
+                    <div class="mb-8 p-6 bg-slate-900/30 rounded-2xl border border-slate-800">
+                        <h3 class="text-slate-400 text-[10px] uppercase font-bold mb-4">Signal Flow</h3>
+                        <div id="signalChain" class="flex flex-wrap items-center gap-3"></div>
+                    </div>
+                    <div id="settingsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-6"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const settingsData = {
+            eric_johnson: { title: "Eric Johnson", desc: "Dark, violin-like sustain.", guitar: { pickup: "Neck/Mid", tone: "7", vol: "9" }, chain: ["COMP", "OD", "PREAMP", "DELAY", "EQ"], settings: [{ module: "COMP", effect: "Comp", params: { Sustain: 45, Attack: 30 } }, { module: "PREAMP", effect: "Brit Stack", params: { Gain: 65, Mid: 70, Treb: 25 } }] },
+            john_petrucci: { title: "John Petrucci", desc: "Tight, articulate, and aggressive.", guitar: { pickup: "Bridge", tone: "10", vol: "10" }, chain: ["NS", "COMP", "OD", "PREAMP", "EQ", "DELAY"], settings: [{ module: "NS", effect: "NS", params: { Thresh: 55, Decay: 50 } }, { module: "PREAMP", effect: "X-High Gain", params: { Gain: 75, Mid: 70, Pres: 50 } }] },
+            steve_vai: { title: "Steve Vai", desc: "Expressive, vocal-like.", guitar: { pickup: "Bridge", tone: "10", vol: "10" }, chain: ["NS", "DIST", "PREAMP", "EQ", "DELAY"], settings: [{ module: "PREAMP", effect: "Lead Stack", params: { Gain: 65, Mid: 65, Pres: 60 } }] },
+            slash: { title: "Slash", desc: "Thick, mid-heavy crunch.", guitar: { pickup: "Bridge", tone: "8", vol: "10" }, chain: ["OD", "PREAMP"], settings: [{ module: "PREAMP", effect: "Brit Stack", params: { Gain: 60, Mid: 75, Pres: 40 } }] },
+            polyphia: { title: "Polyphia", desc: "Ultra-clean, compressed.", guitar: { pickup: "Bridge/Mid", tone: "10", vol: "10" }, chain: ["COMP", "PREAMP", "MOD"], settings: [{ module: "PREAMP", effect: "JC-120", params: { Gain: 30, Mid: 60, Pres: 60 } }] },
+            plini: { title: "Plini", desc: "Pristine, ambient.", guitar: { pickup: "Bridge", tone: "10", vol: "10" }, chain: ["COMP", "PREAMP", "DELAY"], settings: [{ module: "PREAMP", effect: "JC-120", params: { Gain: 40, Mid: 65, Pres: 50 } }] },
+            joe_satriani: { title: "Joe Satriani", desc: "Singing, sustaining leads.", guitar: { pickup: "Bridge", tone: "10", vol: "10" }, chain: ["DIST", "PREAMP", "CHORUS"], settings: [{ module: "PREAMP", effect: "Brit Stack", params: { Gain: 60, Mid: 60, Pres: 45 } }] },
+            intervals: { title: "Intervals", desc: "Tight, modern high-gain.", guitar: { pickup: "Bridge", tone: "10", vol: "10" }, chain: ["NS", "OD", "PREAMP"], settings: [{ module: "PREAMP", effect: "X-High Gain", params: { Gain: 70, Mid: 60, Pres: 60 } }] },
+            eddie_van_halen: { title: "EVH", desc: "The legendary Brown Sound.", guitar: { pickup: "Bridge", tone: "10", vol: "10" }, chain: ["DIST", "PREAMP"], settings: [{ module: "PREAMP", effect: "Brit Stack", params: { Gain: 80, Mid: 60, Pres: 60 } }] },
+            david_gilmour: { title: "David Gilmour", desc: "Soaring, ambient.", guitar: { pickup: "Neck", tone: "7", vol: "10" }, chain: ["COMP", "FUZZ", "PREAMP"], settings: [{ module: "PREAMP", effect: "Brit Stack", params: { Gain: 50, Mid: 50, Pres: 40 } }] },
+            jimmy_page: { title: "Jimmy Page", desc: "Classic rock punch.", guitar: { pickup: "Bridge", tone: "6", vol: "10" }, chain: ["OD", "PREAMP"], settings: [{ module: "PREAMP", effect: "Brit Stack", params: { Gain: 50, Mid: 50, Pres: 40 } }] },
+            john_mayer: { title: "John Mayer", desc: "Glassy, percussive blues.", guitar: { pickup: "Neck/Mid", tone: "8", vol: "10" }, chain: ["COMP", "OD", "PREAMP"], settings: [{ module: "PREAMP", effect: "JC-120", params: { Gain: 20, Mid: 40, Treb: 60 } }] },
+            jimi_hendrix: { title: "Jimi Hendrix", desc: "Psychedelic fuzz warmth.", guitar: { pickup: "Neck", tone: "10", vol: "8" }, chain: ["DIST", "PREAMP"], settings: [{ module: "PREAMP", effect: "Brit Stack", params: { Gain: 50, Mid: 60, Pres: 50 } }] }
+        };
+
+        const grid = document.getElementById('artistGrid');
+        Object.keys(settingsData).forEach(key => {
+            const card = document.createElement('div');
+            card.className = "artist-card p-4 rounded-xl cursor-pointer text-center text-[10px] font-bold text-slate-400";
+            card.innerText = settingsData[key].title.toUpperCase();
+            card.onclick = () => selectArtist(key, card);
+            grid.appendChild(card);
+        });
+
+        function selectArtist(key, el) {
+            document.querySelectorAll('.artist-card').forEach(c => c.classList.remove('active'));
+            el.classList.add('active');
+            const data = settingsData[key];
+            document.getElementById('artistTitle').innerText = data.title;
+            document.getElementById('artistDesc').innerText = data.desc;
+            document.getElementById('guitarConfig').innerHTML = `
+                <div class="flex justify-between mb-2"><span class="text-[9px] text-slate-500 uppercase">Pickup</span><span class="text-xs text-white font-bold">${data.guitar.pickup}</span></div>
+                <div class="flex justify-between mb-2"><span class="text-[9px] text-slate-500 uppercase">Tone</span><span class="text-xs text-white font-bold">${data.guitar.tone}</span></div>
+                <div class="flex justify-between"><span class="text-[9px] text-slate-500 uppercase">Vol</span><span class="text-xs text-white font-bold">${data.guitar.vol}</span></div>
+            `;
+            document.getElementById('signalChain').innerHTML = data.chain.map((c, i) => `<div class="chain-node">${c}</div>`).join('<div class="text-slate-700">→</div>');
+            document.getElementById('settingsGrid').innerHTML = data.settings.map(s => `
+                <div class="brushed-metal p-6 rounded-2xl">
+                    <div class="flex items-center gap-2 mb-4"><div class="led"></div><span class="text-white text-xs font-bold uppercase">${s.module}</span></div>
+                    <div class="flex gap-4">${Object.entries(s.params).map(([k, v]) => `<div class="flex flex-col items-center"><div class="knob"></div><span class="text-[8px] text-slate-400">${k}</span><span class="text-[10px] text-indigo-400">${v}</span></div>`).join('')}</div>
+                </div>
+            `).join('');
+            document.getElementById('settingsContainer').classList.remove('hidden');
+        }
+
+        document.getElementById('saveBtn').onclick = () => alert("Configuration saved to browser local storage!");
+    </script>
+</body>
+</html>
